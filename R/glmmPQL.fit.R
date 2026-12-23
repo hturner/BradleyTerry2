@@ -18,10 +18,11 @@ glmmPQL.fit <- function(X, y, Z,  weights = rep(1, NROW(y)), start = NULL,
     R <- qr.R(QR)
     rank <- QR$rank
     p <- ncol(R)
-    nm <- colnames(R)[seq(length = rank)]
+    keep <- QR$pivot[seq_len(rank)]
     if (rank < p) {
-        X0 <- X[,colnames(R)[-seq(length = rank)]]
-        X <- X[, nm]
+        drop <- QR$pivot[seq(from = rank + 1L, to = p)]
+        X0 <- X[, drop, drop = FALSE]
+        X <- X[, keep, drop = FALSE]
     }
     empty <- !length(X)
     if (empty) {
@@ -206,16 +207,23 @@ glmmPQL.fit <- function(X, y, Z,  weights = rep(1, NROW(y)), start = NULL,
     if (!empty) varFix <- chol2inv(K)
     else varFix <- matrix(, 0, 0)
     rownames(varFix) <- colnames(varFix) <- colnames(X)
-    fit0$coef[nm] <- alpha
+    fit0$coef[keep] <- alpha
     if (!sigma.fixed)
         varSigma <- sigma^2/(4 * Info)
     else
         varSigma <- NA
     glm <- identical(sigma, 0)
     if (!empty) {
-        if (rank < p) QR <- qr(cbind(wX, sqrt(w) * X0))
-        else QR <- qr(wX)
-        R <- qr.R(QR)
+        if (rank < p) {
+            QR <- qr(cbind(wX, sqrt(w) * X0))
+            R <- qr.R(QR)
+            QR$pivot <- c(keep, drop)[QR$pivot]
+        }
+        else {
+            QR <- qr(wX)
+            R <- qr.R(QR)
+            QR$pivot <- keep[QR$pivot]
+        }
     }
     list(coefficients = structure(fit0$coef, random = beta),
          residuals = residuals,

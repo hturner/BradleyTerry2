@@ -143,13 +143,14 @@ anova.BTm <- function (object, ..., dispersion = NULL, test = NULL)
                           sigma = object$call$sigma,
                           sigma.fixed = object$sigma.fixed)
             class(fit) <- oldClass(object)
-            ind <- (varseq == i)[varseq <= i]
+            ok <- !is.na(coef(fit))
+            ind <- (varseq[varseq <= i] == i)[ok]
             trystat <- 
-                try(t(coef(fit)[ind]) %*%
+                try(t(coef(fit)[ok][ind]) %*%
                         chol2inv(chol(suppressMessages(
                             #vcov should deal with dispersion != 1
                             vcov(fit, dispersion = dispersion))[ind, ind])) %*%
-                        coef(fit)[ind], silent = TRUE) 
+                        coef(fit)[ok][ind], silent = TRUE) 
             if (inherits(trystat, "try-error")) {
                 stat[i] <- df[i] <- NA
                 tryerror <- TRUE
@@ -160,10 +161,11 @@ anova.BTm <- function (object, ..., dispersion = NULL, test = NULL)
             }
         }
     }
-    ind <- varseq == nvars
-    trystat <- try(t(coef(object)[ind]) %*% 
+    ok <- !is.na(coef(object))
+    ind <- varseq[ok] == nvars
+    trystat <- try(t(coef(object)[ok][ind]) %*% 
                        chol2inv(chol(object$varFix[ind, ind])) %*%
-                       coef(object)[ind], silent = TRUE)
+                       coef(object)[ok][ind], silent = TRUE)
     if (inherits(trystat, "try-error")) {
         stat[nvars] <- df[nvars] <- NA
         tryerror <- TRUE

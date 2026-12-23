@@ -267,10 +267,18 @@ BTm <- function(outcome = 1, player1, player2, formula = NULL,
         }
     }
     if (length(fit$coefficients)) {
-        if (ncol(setup$X) > 1)
+        if (ncol(setup$X) > 1) {
             names(fit$coefficients) <- substring(names(fit$coefficients), 2)
-        else
+            if (length(fit$varFix))
+                rownames(fit$varFix) <- colnames(fit$varFix) <-
+                    substring(colnames(fit$varFix), 2)
+        }
+        else {
             names(fit$coefficients) <- colnames(setup$X)
+            if (length(fit$varFix))
+                rownames(fit$varFix) <- colnames(fit$varFix) <-
+                    colnames(setup$X)
+        }
         fit$assign <- attr(setup$X, "assign")
     }
     fit$call <- call
