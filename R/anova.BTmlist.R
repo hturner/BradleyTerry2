@@ -24,17 +24,34 @@ anova.BTmlist <- function (object, ..., dispersion = NULL, test = NULL) {
     labels <- lapply(object, function(x) x$term.labels)
     stat <- numeric(nmodels)
     for (i in 2:nmodels) {
-        descending <- ncoefs[i] < ncoefs[i - 1]
+        descending <- if (ncoefs[i] != ncoefs[i - 1]) {
+            ncoefs[i] < ncoefs[i - 1]
+        } else {
+            length(labels[[i]]) < length(labels[[i - 1]])
+        }
         bigger <- i - descending
         smaller <- i - !descending
         if (!all(labels[[smaller]] %in% labels[[bigger]]))
             stop("models are not nested")
         term.ind <- !(labels[[bigger]] %in% labels[[smaller]])
-        ind <- object[[bigger]]$assign %in% which(term.ind)
-        stat[i] <- t(coef(object[[bigger]])[ind]) %*%
-            chol2inv(chol(vcov(object[[bigger]], 
-                               dispersion = dispersion)[ind, ind])) %*%
-                coef(object[[bigger]])[ind] #vcov should handle dispersion != 1
+        ok <- !is.na(coef(object[[bigger]]))
+        ind <- object[[bigger]]$assign[ok] %in% which(term.ind)
+        if (any(ind)) {
+            nm <- names(coef(object[[bigger]]))[ok][ind]
+            vc <- vcov(object[[bigger]], dispersion = dispersion)
+            #vcov should handle dispersion != 1
+            vc <- if (all(nm %in% rownames(vc))) {
+                vc[nm, nm, drop = FALSE]
+            } else {
+                vc[ind, ind, drop = FALSE]
+            }
+            trystat <- try(t(coef(object[[bigger]])[ok][ind]) %*%
+                               chol2inv(chol(vc)) %*%
+                               coef(object[[bigger]])[ok][ind], silent = TRUE)
+            stat[i] <- if (inherits(trystat, "try-error")) NA else trystat
+        } else {
+            stat[i] <- NA
+        }
     }
     stat[1] <- NA
     table <- data.frame(stat, c(NA, diff(ncoefs)))
